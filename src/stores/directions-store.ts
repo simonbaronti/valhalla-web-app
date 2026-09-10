@@ -5,6 +5,24 @@ import type {
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
+import { toast } from 'sonner';
+
+/**
+ * Hard cap on waypoints in one route. Valhalla enforces
+ * `service_limits.<costing>.max_locations` server-side (50 for pedestrian on
+ * the HypaMaps server) and answers "Exceeded max locations: N" past it; a
+ * trial that hit that mid-build lost the point it had just placed. Guarding
+ * here keeps the UI honest and the message readable.
+ */
+export const MAX_WAYPOINTS = 50;
+
+function atWaypointCap(waypoints: Waypoint[]): boolean {
+  if (waypoints.length < MAX_WAYPOINTS) return false;
+  toast.warning(`Routes are limited to ${MAX_WAYPOINTS} waypoints`, {
+    id: 'waypoint-cap',
+  });
+  return true;
+}
 
 export interface Waypoint {
   id: string;
@@ -106,7 +124,7 @@ type DirectionsStore = DirectionsState & DirectionsActions;
 
 export const useDirectionsStore = create<DirectionsStore>()(
   devtools(
-    immer((set) => ({
+    immer((set, get) => ({
       successful: false,
       highlightSegment: { startIndex: -1, endIndex: -1, alternate: -1 },
       waypoints: defaultWaypoints,
@@ -227,7 +245,8 @@ export const useDirectionsStore = create<DirectionsStore>()(
           'setWaypoint'
         ),
 
-      addWaypointAtIndex: ({ index, placeholder }) =>
+      addWaypointAtIndex: ({ index, placeholder }) => {
+        if (atWaypointCap(get().waypoints)) return;
         set(
           (state) => {
             const id = getNextWaypointId(state.waypoints);
@@ -253,9 +272,11 @@ export const useDirectionsStore = create<DirectionsStore>()(
           },
           undefined,
           'addWaypointAtIndex'
-        ),
+        );
+      },
 
-      addEmptyWaypointToEnd: () =>
+      addEmptyWaypointToEnd: () => {
+        if (atWaypointCap(get().waypoints)) return;
         set(
           (state) => {
             state.waypoints.push(
@@ -265,7 +286,8 @@ export const useDirectionsStore = create<DirectionsStore>()(
           },
           undefined,
           'addEmptyWaypointToEnd'
-        ),
+        );
+      },
 
       doRemoveWaypoint: ({ index }) =>
         set(

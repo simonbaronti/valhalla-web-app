@@ -14,7 +14,7 @@ import { RouteCard } from './route-card';
 import { parseUrlParams } from '@/utils/parse-url-params';
 import { isValidCoordinates } from '@/utils/geom';
 import { useNavigate } from '@tanstack/react-router';
-import { useDirectionsStore } from '@/stores/directions-store';
+import { useDirectionsStore, MAX_WAYPOINTS } from '@/stores/directions-store';
 import {
   useDirectionsQuery,
   useReverseGeocodeDirections,
@@ -130,9 +130,20 @@ export const DirectionsControl = () => {
             onClick={handleAddWaypoint}
             data-testid="add-waypoint-button"
             className="w-full shrink"
+            disabled={waypoints.length >= MAX_WAYPOINTS}
+            title={
+              waypoints.length >= MAX_WAYPOINTS
+                ? `Routes are limited to ${MAX_WAYPOINTS} waypoints`
+                : undefined
+            }
           >
             <MapPinPlus className="size-5" />
             Add Waypoint
+            {waypoints.length >= MAX_WAYPOINTS - 5 && (
+              <span className="text-muted-foreground text-xs">
+                {waypoints.length}/{MAX_WAYPOINTS}
+              </span>
+            )}
           </Button>
           <Button
             variant="destructive-outline"
