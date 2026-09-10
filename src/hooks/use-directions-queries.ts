@@ -47,9 +47,10 @@ async function fetchDirections() {
     json: JSON.stringify(valhallaRequest.json),
   });
 
-  const response = await fetch(`${getValhallaUrl()}/route?${params}`, {
-    headers: { 'Content-Type': 'application/json' },
-  });
+  // No Content-Type on a GET: a GET carries no body, and that header makes
+  // the browser send a CORS preflight (OPTIONS) that valhalla_service does
+  // not answer. A bare GET is a "simple request" — same shape the FEV uses.
+  const response = await fetch(`${getValhallaUrl()}/route?${params}`);
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));

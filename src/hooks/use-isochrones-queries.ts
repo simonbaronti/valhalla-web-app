@@ -49,11 +49,9 @@ async function fetchIsochrones() {
     json: JSON.stringify(valhallaRequest.json),
   });
 
-  const response = await fetch(`${getValhallaUrl()}/isochrone?${params}`, {
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+  // Bare GET, no Content-Type — avoids a CORS preflight the Valhalla server
+  // cannot answer (see use-directions-queries.ts).
+  const response = await fetch(`${getValhallaUrl()}/isochrone?${params}`);
 
   if (!response.ok) {
     throw new Error('Could not fetch resource');

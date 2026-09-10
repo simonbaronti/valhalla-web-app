@@ -329,9 +329,14 @@ export const MapComponent = () => {
       setHeightPayload(heightPayloadNew);
 
       try {
+        // POST as text/plain, not application/json: the payload is the whole
+        // route shape (too long for a query string on a long trail), and
+        // text/plain is one of the content types that does NOT trigger a
+        // CORS preflight — which valhalla_service cannot answer. Valhalla
+        // parses the body as JSON regardless of the declared type.
         const response = await fetch(`${getValhallaUrl()}/height`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify(heightPayloadNew),
         });
 
