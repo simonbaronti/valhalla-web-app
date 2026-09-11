@@ -2,8 +2,13 @@ import { z } from 'zod';
 
 const BASE_URL_STORAGE_KEY = 'valhalla_base_url';
 
+// Fallback is the HypaMaps Valhalla, NOT the public FOSSGIS demo server: a
+// build with the env var missing must still route on our per-site graph
+// (it silently routed on public OSM for months when VITE_VALHALLA_URL was
+// unset on Vercel — the old REACT_APP_* names were never read after the
+// Vite migration).
 const DEFAULT_BASE_URL =
-  import.meta.env.VITE_VALHALLA_URL || 'https://valhalla1.openstreetmap.de';
+  import.meta.env.VITE_VALHALLA_URL || 'https://valhalla.hypamaps.com';
 
 const baseUrlSchema = z
   .string()

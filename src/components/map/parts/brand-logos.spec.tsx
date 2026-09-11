@@ -7,20 +7,11 @@ describe('BrandLogos', () => {
     expect(() => render(<BrandLogos />)).not.toThrow();
   });
 
-  it('should render FOSSGIS link with correct href', () => {
+  it('should render only the Valhalla link (no FOSSGIS branding)', () => {
     render(<BrandLogos />);
     const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute(
-      'href',
-      'https://fossgis.de/news/2021-11-12_funding_valhalla/'
-    );
-  });
-
-  it('should render Valhalla link with correct href', () => {
-    render(<BrandLogos />);
-    const links = screen.getAllByRole('link');
-    const valhallaLink = links[1];
-    expect(valhallaLink).toHaveAttribute(
       'href',
       'https://github.com/valhalla/valhalla'
     );
@@ -35,10 +26,9 @@ describe('BrandLogos', () => {
     });
   });
 
-  it('should render FOSSGIS logo element', () => {
+  it('should not render a FOSSGIS logo element', () => {
     const { container } = render(<BrandLogos />);
-    const fossgisLogo = container.querySelector('.fossgis-logo');
-    expect(fossgisLogo).toBeInTheDocument();
+    expect(container.querySelector('.fossgis-logo')).not.toBeInTheDocument();
   });
 
   it('should render Valhalla logo element', () => {

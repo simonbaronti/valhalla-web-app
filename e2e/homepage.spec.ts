@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('has title', async ({ page }) => {
-  await expect(page).toHaveTitle(/Valhalla FOSSGIS/);
+  await expect(page).toHaveTitle(/HypaMaps Route Plotter/);
 });
 
 test('should retain profile when switching between tabs', async ({ page }) => {

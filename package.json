@@ -4,7 +4,7 @@
   "description": "Web interface for Valhalla routing engine",
   "private": false,
   "license": "MIT",
-  "homepage": "https://valhalla.openstreetmap.de",
+  "homepage": "https://valhalla-web-app.vercel.app",
   "repository": {
     "type": "git",
     "url": "https://github.com/valhalla/web-app"

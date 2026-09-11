@@ -631,7 +631,7 @@ export async function setupStatusMock(
   const apiRequests: ApiRequest[] = [];
 
   await page.route(
-    '**/valhalla1.openstreetmap.de/status**',
+    '**/valhalla.hypamaps.com/status**',
     async (route: Route) => {
       const request = route.request();
       const url = request.url();
@@ -689,24 +689,21 @@ export async function setupNominatimMock(
 export async function setupRouteMock(page: Page, response = mockRouteResponse) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/valhalla1.openstreetmap.de/route**',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
+  await page.route('**/valhalla.hypamaps.com/route**', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
@@ -718,7 +715,7 @@ export async function setupHeightMock(
   const apiRequests: ApiRequest[] = [];
 
   await page.route(
-    '**/valhalla1.openstreetmap.de/height**',
+    '**/valhalla.hypamaps.com/height**',
     async (route: Route) => {
       const request = route.request();
       const url = request.url();
@@ -745,26 +742,23 @@ export async function setupLocateMock(
 ) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/valhalla1.openstreetmap.de/locate',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
-      const body = await request.postData();
+  await page.route('**/valhalla.hypamaps.com/locate', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
+    const body = await request.postData();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-        body: JSON.parse(body || '{}'),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+      body: JSON.parse(body || '{}'),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
