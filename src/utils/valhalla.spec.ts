@@ -14,6 +14,7 @@ import {
   buildIsochronesRequest,
   makeContours,
   makeLocations,
+  snapRadius,
   buildOptimizedRouteRequest,
 } from './valhalla';
 
@@ -349,9 +350,9 @@ describe('valhalla.ts', () => {
           },
           exclude_polygons: [],
           locations: [
-            { lon: -74.006, lat: 40.7128, type: 'break' },
-            { lon: -118.2437, lat: 34.0522, type: 'via' },
-            { lon: -87.6298, lat: 41.8781, type: 'break' },
+            { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+            { lon: -118.2437, lat: 34.0522, type: 'via', radius: 50 },
+            { lon: -87.6298, lat: 41.8781, type: 'break', radius: 50 },
           ],
           units: 'kilometers',
           alternates: 0,
@@ -381,9 +382,9 @@ describe('valhalla.ts', () => {
           },
           exclude_polygons: [],
           locations: [
-            { lon: -74.006, lat: 40.7128, type: 'break' },
-            { lon: -118.2437, lat: 34.0522, type: 'via' },
-            { lon: -87.6298, lat: 41.8781, type: 'break' },
+            { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+            { lon: -118.2437, lat: 34.0522, type: 'via', radius: 50 },
+            { lon: -87.6298, lat: 41.8781, type: 'break', radius: 50 },
           ],
           units: 'kilometers',
           alternates: 0,
@@ -414,9 +415,9 @@ describe('valhalla.ts', () => {
           },
           exclude_polygons: [],
           locations: [
-            { lon: -74.006, lat: 40.7128, type: 'break' },
-            { lon: -118.2437, lat: 34.0522, type: 'via' },
-            { lon: -87.6298, lat: 41.8781, type: 'break' },
+            { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+            { lon: -118.2437, lat: 34.0522, type: 'via', radius: 50 },
+            { lon: -87.6298, lat: 41.8781, type: 'break', radius: 50 },
           ],
           units: 'kilometers',
           alternates: 0,
@@ -446,7 +447,9 @@ describe('valhalla.ts', () => {
             auto: mockSettings.costing,
           },
           exclude_polygons: [],
-          locations: [{ lon: -74.006, lat: 40.7128, type: 'break' }],
+          locations: [
+            { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+          ],
           units: 'kilometers',
           alternates: 0,
           id: 'valhalla_directions',
@@ -524,10 +527,10 @@ describe('valhalla.ts', () => {
             auto: mockSettings.costing,
           },
           locations: [
-            { lon: -74.006, lat: 40.7128, type: 'break' },
-            { lon: -73.99, lat: 40.75, type: 'via' },
-            { lon: -73.98, lat: 40.755, type: 'via' },
-            { lon: -87.6298, lat: 41.8781, type: 'break' },
+            { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+            { lon: -73.99, lat: 40.75, type: 'via', radius: 50 },
+            { lon: -73.98, lat: 40.755, type: 'via', radius: 50 },
+            { lon: -87.6298, lat: 41.8781, type: 'break', radius: 50 },
           ],
           units: 'kilometers',
           id: 'valhalla_optimized_route',
@@ -878,7 +881,9 @@ describe('valhalla.ts', () => {
             auto: mockSettings.costing,
           },
           contours: [{ time: 10 }, { time: 20 }, { time: 30 }],
-          locations: [{ lon: -118.2437, lat: 34.0522, type: 'break' }],
+          locations: [
+            { lon: -118.2437, lat: 34.0522, type: 'break', radius: 50 },
+          ],
           units: 'kilometers',
           id: 'valhalla_isochrones_lonlat_-118.2437,34.0522_range_30_interval_10',
         },
@@ -1016,10 +1021,10 @@ describe('valhalla.ts', () => {
       const result = makeLocations(mockWaypoints);
 
       expect(result).toEqual([
-        { lon: -74.006, lat: 40.7128, type: 'break' },
-        { lon: -118.2437, lat: 34.0522, type: 'via' },
-        { lon: -87.6298, lat: 41.8781, type: 'via' },
-        { lon: -122.4194, lat: 37.7749, type: 'break' },
+        { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+        { lon: -118.2437, lat: 34.0522, type: 'via', radius: 50 },
+        { lon: -87.6298, lat: 41.8781, type: 'via', radius: 50 },
+        { lon: -122.4194, lat: 37.7749, type: 'break', radius: 50 },
       ]);
     });
 
@@ -1028,7 +1033,9 @@ describe('valhalla.ts', () => {
 
       const result = makeLocations(singleWaypoint);
 
-      expect(result).toEqual([{ lon: -74.006, lat: 40.7128, type: 'break' }]);
+      expect(result).toEqual([
+        { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+      ]);
     });
 
     it('should create locations from two waypoints', () => {
@@ -1037,8 +1044,8 @@ describe('valhalla.ts', () => {
       const result = makeLocations(twoWaypoints);
 
       expect(result).toEqual([
-        { lon: -74.006, lat: 40.7128, type: 'break' },
-        { lon: -118.2437, lat: 34.0522, type: 'break' },
+        { lon: -74.006, lat: 40.7128, type: 'break', radius: 50 },
+        { lon: -118.2437, lat: 34.0522, type: 'break', radius: 50 },
       ]);
     });
 
@@ -1046,6 +1053,45 @@ describe('valhalla.ts', () => {
       const result = makeLocations([]);
 
       expect(result).toEqual([]);
+    });
+  });
+  describe('snapRadius', () => {
+    // jsdom: drive window.location.search through the history API, and put it
+    // back so no other test inherits a ?snap= it did not ask for.
+    const withSearch = (search: string, fn: () => void) => {
+      const before = window.location.href;
+      window.history.pushState({}, '', `/${search}`);
+      try {
+        fn();
+      } finally {
+        window.history.pushState({}, '', before);
+      }
+    };
+
+    it('defaults to 50 m, matching the viewer', () => {
+      withSearch('', () => expect(snapRadius()).toBe(50));
+    });
+
+    it('honours ?snap= for per-venue tuning', () => {
+      withSearch('?snap=80', () => expect(snapRadius()).toBe(80));
+    });
+
+    it('falls back to the default for out-of-range or junk values', () => {
+      for (const bad of ['0', '-5', '201', '1000', 'abc', '']) {
+        withSearch(`?snap=${bad}`, () => expect(snapRadius()).toBe(50));
+      }
+    });
+
+    it('stamps the radius onto every location, break and via alike', () => {
+      withSearch('?snap=35', () => {
+        const result = makeLocations([
+          { displaylnglat: [0, 0] },
+          { displaylnglat: [1, 1] },
+          { displaylnglat: [2, 2] },
+        ] as unknown as ActiveWaypoints);
+        expect(result.map((l) => l.radius)).toEqual([35, 35, 35]);
+        expect(result.map((l) => l.type)).toEqual(['break', 'via', 'break']);
+      });
     });
   });
 });

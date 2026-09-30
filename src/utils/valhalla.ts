@@ -170,7 +170,42 @@ export const makeContours = ({
   return contours;
 };
 
+/**
+ * Per-location snap radius.
+ *
+ * Valhalla's default pedestrian snap is ~10 m. Every HypaMaps venue is a
+ * managed property where waypoints are dropped on FEATURES — beds, trees,
+ * lawns, viewpoints — that sit well back from the mapped path network. At the
+ * default the snap fails and Valhalla returns
+ *
+ *   "Could not find candidate edge used for destination label"
+ *
+ * (it names the destination because the first and last waypoints are typed
+ * `break`). In the CMS Tours & Trails editor that surfaces as a trail which
+ * cannot be re-routed and therefore cannot be saved.
+ *
+ * 50 m is the value the viewer has used since it hit the same wall: probed
+ * against Wisley's 136 POIs, the default failed on 57 of them and 50 m
+ * succeeded on every one without snapping onto a path that does not serve the
+ * point. Keeping the two clients on the same number means a trail that routes
+ * in the editor also routes for the visitor.
+ *
+ * ?snap=<metres> overrides it so it can be dialled per venue without a
+ * rebuild — same flag name as the viewer. Clamped to 200 m: beyond that
+ * Valhalla starts snapping onto paths that genuinely do not serve the point.
+ */
+const DEFAULT_SNAP_RADIUS_M = 50;
+
+export const snapRadius = (): number => {
+  if (typeof window === 'undefined') return DEFAULT_SNAP_RADIUS_M;
+  const v = parseFloat(
+    new URLSearchParams(window.location.search).get('snap') ?? ''
+  );
+  return Number.isFinite(v) && v > 0 && v <= 200 ? v : DEFAULT_SNAP_RADIUS_M;
+};
+
 export const makeLocations = (waypoints: ActiveWaypoint[]) => {
+  const radius = snapRadius();
   const locations = [];
   for (const [idx, waypoint] of waypoints.entries()) {
     const type = [0, waypoints.length - 1].includes(idx) ? 'break' : 'via';
@@ -178,6 +213,7 @@ export const makeLocations = (waypoints: ActiveWaypoint[]) => {
       lon: waypoint.displaylnglat[0],
       lat: waypoint.displaylnglat[1],
       type: type,
+      radius: radius,
     });
   }
 
