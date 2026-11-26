@@ -4,7 +4,9 @@ import { useDirectionsStore } from '@/stores/directions-store';
 import {
   getValhallaUrl,
   buildOptimizedRouteRequest,
+  paceFactor,
   parseDirectionsGeometry,
+  rescaleRouteTimes,
   showValhallaWarnings,
 } from '@/utils/valhalla';
 import { filterProfileSettings } from '@/utils/filter-profile-settings';
@@ -62,7 +64,11 @@ export function useOptimizedRouteQuery() {
         throw new Error(`Could not fetch resource`);
       }
 
-      const data: ValhallaOptimizedRouteResponse = await response.json();
+      // Planned at PLANNING_WALKING_SPEED_KMH; the slider's pace sets the times.
+      const data: ValhallaOptimizedRouteResponse = rescaleRouteTimes(
+        await response.json(),
+        paceFactor(request.json.costing, rawSettings.walking_speed)
+      );
 
       const processedData = {
         ...data,

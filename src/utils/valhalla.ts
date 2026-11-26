@@ -6,6 +6,7 @@ import type {
   ActiveWaypoints,
   IsochronesRequestParams,
   Settings,
+  Trip,
   ValhallaWarning,
 } from '@/components/types';
 import { getBaseUrl } from './base-url';
@@ -38,6 +39,76 @@ export const buildHeightRequest = (latLngs: [number, number][]) => {
   };
 };
 
+/**
+ * The walking speed every pedestrian route is PLANNED at, in km/h.
+ *
+ * The Walking Speed slider sets the pace of a route's TIMES; it must not
+ * change the line. Valhalla's pedestrian costing (3.5.1,
+ * src/sif/pedestriancost.cc) costs in metres when `shortest` is on, but its
+ * AStarCostFactor() still returns the speed factor, 3.6 / walking_speed s/m.
+ * Below 3.6 km/h that A* estimate is larger than the real remaining metres,
+ * so the search is no longer a shortest-path search: it turns greedy and
+ * heads for each next waypoint. A trail saved at 1.3 km/h came back with
+ * detours and U-turns that the same waypoints don't produce at 5.1 (Rosemoor
+ * tour 217, 20 Nov 2026). 5.1 is Valhalla's default; any speed of 3.6 or more
+ * gives the same, true shortest line. The slider's pace is applied to the
+ * answer's times afterwards (rescaleRouteTimes).
+ */
+export const PLANNING_WALKING_SPEED_KMH = 5.1;
+
+const requestCosting = (
+  valhallaProfile: string,
+  costing: Settings['costing']
+) =>
+  valhallaProfile === 'pedestrian'
+    ? { ...costing, walking_speed: PLANNING_WALKING_SPEED_KMH }
+    : { ...costing };
+
+/**
+ * The factor that turns times planned at PLANNING_WALKING_SPEED_KMH into
+ * times at the slider's pace: 5.1 / pace for pedestrian routes, and 1 for
+ * every other profile or a missing or unusable pace.
+ */
+export const paceFactor = (profile: string, walkingSpeed: unknown): number => {
+  if (profile !== 'pedestrian') return 1;
+  if (typeof walkingSpeed !== 'number' || !Number.isFinite(walkingSpeed)) {
+    return 1;
+  }
+  if (walkingSpeed <= 0) return 1;
+  return PLANNING_WALKING_SPEED_KMH / walkingSpeed;
+};
+
+const scaleTime = (t: number, factor: number) =>
+  typeof t === 'number' && Number.isFinite(t)
+    ? Math.round(t * factor * 1000) / 1000
+    : t;
+
+const rescaleTrip = (trip: Trip, factor: number) => {
+  if (trip.summary) trip.summary.time = scaleTime(trip.summary.time, factor);
+  for (const leg of trip.legs ?? []) {
+    if (leg.summary) leg.summary.time = scaleTime(leg.summary.time, factor);
+    for (const m of leg.maneuvers ?? []) m.time = scaleTime(m.time, factor);
+  }
+};
+
+/**
+ * Rescale a route answer's times (seconds) by `factor`: the trip's and each
+ * leg's summary time and every maneuver's time, on the main route and its
+ * alternates. Lengths, shapes and costs stay exactly as Valhalla sent them.
+ * Times are rounded to 3 decimals, as Valhalla's are. The answer is changed
+ * in place and returned. A factor of 1 leaves it untouched.
+ */
+export function rescaleRouteTimes<
+  T extends { trip: Trip; alternates?: { trip: Trip }[] },
+>(data: T, factor: number): T {
+  if (factor === 1 || !Number.isFinite(factor) || factor <= 0) return data;
+  rescaleTrip(data.trip, factor);
+  for (const alt of data.alternates ?? []) {
+    if (alt?.trip) rescaleTrip(alt.trip, factor);
+  }
+  return data;
+}
+
 export const buildDirectionsRequest = ({
   profile,
   activeWaypoints,
@@ -61,7 +132,7 @@ export const buildDirectionsRequest = ({
     json: {
       costing: valhalla_profile,
       costing_options: {
-        [valhalla_profile]: { ...settings.costing },
+        [valhalla_profile]: requestCosting(valhalla_profile, settings.costing),
       },
       exclude_polygons: settings.directions.exclude_polygons,
       locations: makeLocations(activeWaypoints),
@@ -98,7 +169,7 @@ export const buildOptimizedRouteRequest = ({
     json: {
       costing: valhalla_profile,
       costing_options: {
-        [valhalla_profile]: { ...settings.costing },
+        [valhalla_profile]: requestCosting(valhalla_profile, settings.costing),
       },
       locations: makeLocations(activeWaypoints),
       units: 'kilometers',

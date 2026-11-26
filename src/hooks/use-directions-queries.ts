@@ -9,7 +9,9 @@ import type {
 import {
   getValhallaUrl,
   buildDirectionsRequest,
+  paceFactor,
   parseDirectionsGeometry,
+  rescaleRouteTimes,
   showValhallaWarnings,
 } from '@/utils/valhalla';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/nominatim';
@@ -64,7 +66,11 @@ async function fetchDirections() {
     throw new Error(error_msg);
   }
 
-  const data: ValhallaRouteResponse = await response.json();
+  // Planned at PLANNING_WALKING_SPEED_KMH; the slider's pace sets the times.
+  const data: ValhallaRouteResponse = rescaleRouteTimes(
+    await response.json(),
+    paceFactor(valhallaRequest.json.costing, rawSettings.walking_speed)
+  );
 
   // Parse geometry for main route
   (data as ParsedDirectionsGeometry).decodedGeometry =

@@ -16,6 +16,9 @@ import {
   makeLocations,
   snapRadius,
   buildOptimizedRouteRequest,
+  PLANNING_WALKING_SPEED_KMH,
+  paceFactor,
+  rescaleRouteTimes,
 } from './valhalla';
 
 // Mock the polyline decode function
@@ -1093,5 +1096,168 @@ describe('valhalla.ts', () => {
         expect(result.map((l) => l.type)).toEqual(['break', 'via', 'break']);
       });
     });
+  });
+});
+
+describe('planning speed (P1): the line never depends on the pace', () => {
+  const waypoints: ActiveWaypoints = [
+    {
+      title: 'A',
+      description: '',
+      selected: true,
+      addresslnglat: [-4.1373796, 50.9382261],
+      sourcelnglat: [-4.1373796, 50.9382261],
+      displaylnglat: [-4.1373796, 50.9382261],
+      key: 0,
+      addressindex: 0,
+    },
+    {
+      title: 'B',
+      description: '',
+      selected: true,
+      addresslnglat: [-4.136931, 50.941871],
+      sourcelnglat: [-4.136931, 50.941871],
+      displaylnglat: [-4.136931, 50.941871],
+      key: 1,
+      addressindex: 1,
+    },
+  ];
+  const settingsAt = (walking_speed: number) =>
+    ({
+      costing: { shortest: true, walking_speed, type: 'Foot' },
+      directions: { alternates: 0, exclude_polygons: [] },
+    }) as unknown as Settings;
+
+  it('sends 5.1 km/h for pedestrian whatever the slider says', () => {
+    for (const pace of [0.5, 1.3, 3.5, 5.1, 6, 25]) {
+      const req = buildDirectionsRequest({
+        profile: 'pedestrian',
+        activeWaypoints: waypoints,
+        settings: settingsAt(pace),
+        dateTime: { type: -1, value: '' },
+        language: 'en-GB',
+      });
+      expect(req.json.costing_options.pedestrian).toEqual({
+        shortest: true,
+        walking_speed: PLANNING_WALKING_SPEED_KMH,
+        type: 'Foot',
+      });
+    }
+    expect(PLANNING_WALKING_SPEED_KMH).toBe(5.1);
+  });
+
+  it('a slow pace and the default pace send the SAME request', () => {
+    const at = (pace: number) =>
+      JSON.stringify(
+        buildDirectionsRequest({
+          profile: 'pedestrian',
+          activeWaypoints: waypoints,
+          settings: settingsAt(pace),
+          dateTime: { type: -1, value: '' },
+          language: 'en-GB',
+        })
+      );
+    expect(at(1.3)).toBe(at(5.1));
+  });
+
+  it('the optimised route is planned at 5.1 km/h too', () => {
+    const req = buildOptimizedRouteRequest({
+      profile: 'pedestrian',
+      activeWaypoints: waypoints,
+      settings: settingsAt(1.3),
+      language: 'en-GB',
+    });
+    expect(req.json.costing_options.pedestrian?.walking_speed).toBe(5.1);
+  });
+
+  it('leaves other profiles exactly as set', () => {
+    const settings = {
+      costing: { shortest: false, cycling_speed: 12, walking_speed: 1.3 },
+      directions: { alternates: 0, exclude_polygons: [] },
+    } as unknown as Settings;
+    const req = buildDirectionsRequest({
+      profile: 'bicycle',
+      activeWaypoints: waypoints,
+      settings,
+      dateTime: { type: -1, value: '' },
+      language: 'en-GB',
+    });
+    expect(req.json.costing_options.bicycle).toEqual(settings.costing);
+  });
+
+  it('paceFactor: 5.1 / pace for pedestrian, 1 otherwise', () => {
+    expect(paceFactor('pedestrian', 1.3)).toBeCloseTo(5.1 / 1.3, 12);
+    expect(paceFactor('pedestrian', 5.1)).toBe(1);
+    expect(paceFactor('bicycle', 1.3)).toBe(1);
+    expect(paceFactor('pedestrian', undefined)).toBe(1);
+    expect(paceFactor('pedestrian', 0)).toBe(1);
+    expect(paceFactor('pedestrian', NaN)).toBe(1);
+  });
+
+  const answer = () =>
+    ({
+      id: 'valhalla_directions',
+      trip: {
+        locations: [],
+        status: 0,
+        status_message: 'Found route between points',
+        units: 'kilometers',
+        language: 'en-GB',
+        summary: { time: 1220.6, length: 1.726, cost: 1726.0 },
+        legs: [
+          {
+            shape: 'abc',
+            summary: { time: 1220.6, length: 1.726, cost: 1726.0 },
+            maneuvers: [
+              { time: 600.3, length: 0.85, cost: 850 },
+              { time: 620.3, length: 0.876, cost: 876 },
+            ],
+          },
+        ],
+      },
+      alternates: [
+        {
+          id: 'valhalla_directions',
+          trip: {
+            summary: { time: 100, length: 0.14, cost: 140 },
+            legs: [
+              {
+                shape: 'def',
+                summary: { time: 100, length: 0.14, cost: 140 },
+                maneuvers: [{ time: 100, length: 0.14, cost: 140 }],
+              },
+            ],
+          },
+        },
+      ],
+    }) as unknown as ValhallaRouteResponse;
+
+  it('rescales every time to the pace and nothing else', () => {
+    const before = answer();
+    const after = rescaleRouteTimes(answer(), paceFactor('pedestrian', 1.3));
+    const f = 5.1 / 1.3;
+    const r3 = (t: number) => Math.round(t * f * 1000) / 1000;
+    expect(after.trip.summary.time).toBe(r3(1220.6));
+    expect(after.trip.legs[0]!.summary.time).toBe(r3(1220.6));
+    expect(after.trip.legs[0]!.maneuvers.map((m) => m.time)).toEqual([
+      r3(600.3),
+      r3(620.3),
+    ]);
+    expect(after.alternates![0]!.trip.summary.time).toBe(r3(100));
+    expect(after.alternates![0]!.trip.legs[0]!.maneuvers[0]!.time).toBe(
+      r3(100)
+    );
+    // Lengths, costs and shapes are exactly as Valhalla sent them.
+    const strip = (d: ValhallaRouteResponse) =>
+      JSON.stringify(d, (k, v) => (k === 'time' ? undefined : v));
+    expect(strip(after)).toBe(strip(before));
+    // 1.726 km at 1.3 km/h is about 1 h 20 min.
+    expect(Math.round(after.trip.summary.time / 60)).toBe(80);
+  });
+
+  it('a factor of 1 leaves the answer byte-identical', () => {
+    expect(JSON.stringify(rescaleRouteTimes(answer(), 1))).toBe(
+      JSON.stringify(answer())
+    );
   });
 });
